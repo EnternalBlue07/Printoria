@@ -1,21 +1,34 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 const uuidv4 = () => crypto.randomUUID();
 import { hashPassword } from './auth.js';
 import { ensureSeedModels } from './seed-models.js';
 
-const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
+export const IS_SERVERLESS = Boolean(
+  process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT
+);
+export const UPLOAD_ROOT = IS_SERVERLESS
+  ? path.join(os.tmpdir(), 'printora-uploads')
+  : path.resolve(process.cwd(), 'server', 'uploads');
+export const PUBLIC_UPLOAD_ROOT = IS_SERVERLESS
+  ? path.join(os.tmpdir(), 'printora-public-uploads')
+  : path.resolve(process.cwd(), 'public', 'uploads', 'products');
+
+const DATA_DIR = IS_SERVERLESS ? os.tmpdir() : path.resolve(process.cwd(), 'server', 'data');
 const DB_PATH = process.env.LOCAL_DB_PATH
   ? path.resolve(process.cwd(), process.env.LOCAL_DB_PATH)
   : path.join(DATA_DIR, 'printora.db');
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-fs.mkdirSync(path.resolve(process.cwd(), 'server', 'uploads', 'private-models'), { recursive: true });
-fs.mkdirSync(path.resolve(process.cwd(), 'server', 'uploads', 'reference-images'), { recursive: true });
-fs.mkdirSync(path.resolve(process.cwd(), 'public', 'uploads', 'products'), { recursive: true });
-ensureSeedModels(path.resolve(process.cwd(), 'public', 'models'));
+fs.mkdirSync(path.join(UPLOAD_ROOT, 'private-models'), { recursive: true });
+fs.mkdirSync(path.join(UPLOAD_ROOT, 'reference-images'), { recursive: true });
+fs.mkdirSync(PUBLIC_UPLOAD_ROOT, { recursive: true });
+if (!IS_SERVERLESS) {
+  ensureSeedModels(path.resolve(process.cwd(), 'public', 'models'));
+}
 
 export const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');

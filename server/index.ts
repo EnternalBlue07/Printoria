@@ -7,7 +7,7 @@ import crypto from 'crypto';
 import multer from 'multer';
 const uuidv4 = () => crypto.randomUUID();
 const str = (v: unknown) => (Array.isArray(v) ? String(v[0] ?? '') : String(v ?? ''));
-import { db, initDatabase } from './db.js';
+import { db, initDatabase, IS_SERVERLESS, UPLOAD_ROOT, PUBLIC_UPLOAD_ROOT } from './db.js';
 import {
   hashPassword,
   verifyPassword,
@@ -37,10 +37,19 @@ app.use(
 );
 app.use(express.json({ limit: '5mb' }));
 
+// Normalize Netlify Functions rewritten prefix so Express /api/* routes always match
+app.use((req, _res, next) => {
+  if (req.url.startsWith('/.netlify/functions/api')) {
+    const rest = req.url.slice('/.netlify/functions/api'.length);
+    req.url = rest.startsWith('/api') ? rest : `/api${rest.startsWith('/') ? rest : '/' + rest}`;
+  }
+  next();
+});
+
 // Public static assets (studio product images, seed models, admin-uploaded product renders)
 app.use('/images', express.static(path.resolve(process.cwd(), 'public', 'images')));
 app.use('/models', express.static(path.resolve(process.cwd(), 'public', 'models')));
-app.use('/uploads/products', express.static(path.resolve(process.cwd(), 'public', 'uploads', 'products')));
+app.use('/uploads/products', express.static(PUBLIC_UPLOAD_ROOT));
 
 // Secure private upload handling for customer 3D models & reference photos
 const ALLOWED_MODEL_EXT = new Set(['.stl', '.obj', '.3mf', '.step', '.stp', '.iges', '.igs']);
@@ -50,8 +59,8 @@ const customUploadStorage = multer.diskStorage({
   destination: (_req, file, cb) => {
     const dir =
       file.fieldname === 'models'
-        ? path.resolve(process.cwd(), 'server', 'uploads', 'private-models')
-        : path.resolve(process.cwd(), 'server', 'uploads', 'reference-images');
+        ? path.join(UPLOAD_ROOT, 'private-models')
+        : path.join(UPLOAD_ROOT, 'reference-images');
     fs.mkdirSync(dir, { recursive: true });
     cb(null, dir);
   },
@@ -84,9 +93,8 @@ const customUpload = multer({
 
 const productAssetStorage = multer.diskStorage({
   destination: (_req, _file, cb) => {
-    const dir = path.resolve(process.cwd(), 'public', 'uploads', 'products');
-    fs.mkdirSync(dir, { recursive: true });
-    cb(null, dir);
+    fs.mkdirSync(PUBLIC_UPLOAD_ROOT, { recursive: true });
+    cb(null, PUBLIC_UPLOAD_ROOT);
   },
   filename: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
@@ -1466,6 +1474,10 @@ if (fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`PRINTORA Studio API listening on http://localhost:${PORT}`);
-});
+export { app };
+
+if (!IS_SERVERLESS) {
+  app.listen(PORT, () => {
+    console.log(`PRINTORA Studio API listening on http://localhost:${PORT}`);
+  });
+}
