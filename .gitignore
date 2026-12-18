@@ -1,6 +1,7 @@
 # Dependencies & Build Output
 node_modules/
 dist/
+.netlify/
 
 # Environment & Secrets (never commit real credentials)
 .env
