@@ -1,0 +1,24 @@
+# Dependencies & Build Output
+node_modules/
+dist/
+
+# Environment & Secrets (never commit real credentials)
+.env
+.env.local
+.env.*.local
+
+# Runtime SQLite Database & Private Customer Uploads
+server/data/*.db
+server/data/*.db-wal
+server/data/*.db-shm
+server/uploads/private-models/*
+server/uploads/reference-images/*
+public/uploads/products/*
+!server/uploads/private-models/.gitkeep
+!server/uploads/reference-images/.gitkeep
+!public/uploads/products/.gitkeep
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
